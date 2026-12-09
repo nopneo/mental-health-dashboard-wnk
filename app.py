@@ -80,7 +80,7 @@ VERSION = "0.4.2"
 MIN_CELL = int(os.getenv("MH_PUBLIC_MIN_CELL", "5"))
 #: login ผิดเกินจำนวนนี้ใน LOGIN_WINDOW นาที → ปฏิเสธชั่วคราว (ตามชื่อผู้ใช้ / ตาม IP)
 LOGIN_MAX_USER, LOGIN_MAX_IP, LOGIN_WINDOW = 10, 30, 15
-#: ใน รพ. ใช้รหัส HOSxP ของชื่อเดียวกันได้ (เฉพาะบัญชีที่มีในแอป) · MH_HOSXP_LOGIN=0 เพื่อปิด
+#: ใน รพ. ใช้รหัส HOSxP เข้าได้ (ผู้ใช้ HOSxP ที่ยังไม่มีบัญชี → สร้างบัญชีทั่วไปให้) · MH_HOSXP_LOGIN=0 เพื่อปิด
 HOSXP_LOGIN = os.getenv("MH_HOSXP_LOGIN", "1") == "1"
 
 
@@ -272,10 +272,11 @@ def login():
             return render_template("login.html"), 429
         pw = request.form.get("password", "")
         u, via = store.check_login(username, pw), None
-        if u is None and HOSXP_LOGIN and from_lan():   # รหัส HOSxP (ตรวจสด) · สิทธิ์ตามบัญชีในแอป
-            cand = store.get_user_by_name(username)
-            if cand and hosxp_auth.check(cand["username"], pw, db.fetch_one):
-                u, via = cand, "hosxp"
+        if u is None and HOSXP_LOGIN and from_lan() and username:
+            # รหัส HOSxP (ตรวจสดทุกครั้ง) · มีบัญชีแล้ว = สิทธิ์ตามบัญชี · ยังไม่มี = สร้างบัญชีทั่วไปให้ · ปิดไว้ = ไม่ให้เข้า
+            row = store.find_user(username)
+            if (row is None or row["active"]) and hosxp_auth.check(username, pw, db.fetch_one):
+                u, via = (row, "hosxp") if row else (store.create_hosxp_user(username), "hosxp_new")
         if u:
             session.clear()
             session.permanent = True
