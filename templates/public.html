@@ -192,6 +192,18 @@
           </tbody>
         </table>
         <div class="note"><span class="nt">นับคนไม่ซ้ำ — หนึ่งคนอาจมีหลายระดับ · ร่วมกับสารเสพติด = มี dx F10–F19 ใน {{ pw }} · อายุซึมเศร้าคิดจากผู้ป่วยในทะเบียน (F32–F39)</span></div>
+
+        <div class="mini-h" style="margin-top:16px">🧩 SMI-V แยกตามชนิดโรค (คนละกลุ่ม รวม = {{ s.smiv.total|cell }} ราย)</div>
+        <table class="t">
+          <thead><tr><th>กลุ่ม</th><th>ราย</th><th>ร้อยละ</th></tr></thead>
+          <tbody>
+            {% for d in s.smiv.dx if d.n or d.key != 'none' %}
+            <tr><td class="l"><a href="{{ url_for('patients', flag=d.flag) }}" title="{{ d.hint }}">{{ d.label }}</a></td>
+              <td><b>{{ d.n|cell }}</b></td><td>{{ d.n|pct(s.smiv.total) }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="note"><span class="nt">จัดจากรหัส dx ใน {{ pw }} · ร้อยละ = สัดส่วนของ SMI-V ทั้งหมด · "จิตเวช" = โรคจิต/Bipolar/สมองเสื่อม/วิตกกังวล/อื่น ๆ ที่ไม่มีรหัสสารเสพติด · ซึมเศร้าที่มีรหัสสารเสพติดนับใน "จิตเวช + สารเสพติด"</span></div>
       </div>
     </section>
 

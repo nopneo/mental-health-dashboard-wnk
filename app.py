@@ -74,7 +74,7 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=os.getenv("MH_COOKIE_SECURE", "0") == "1",
                   PERMANENT_SESSION_LIFETIME=8 * 3600)
 
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 
 #: หน้าสาธารณะ: ยอดแยก รพ.สต. ที่น้อยกว่านี้แสดงเป็น "<N" (ตำบลเล็ก ยอด 1–2 รายอาจเดาตัวคนได้) · 0 = ปิด
 MIN_CELL = int(os.getenv("MH_PUBLIC_MIN_CELL", "5"))
@@ -228,6 +228,16 @@ def _cell(n):
 def hidden(n):
     """True = ยอด 1..MIN_CELL-1 ที่ต้องซ่อนจากคนที่ยังไม่ login (ใช้กับความสูงแท่งกราฟ)"""
     return bool(MIN_CELL and isinstance(n, int) and 0 < n < MIN_CELL and not g.get("user"))
+
+
+@app.template_filter("pct")
+def _pct(n, total):
+    """ร้อยละของ n ต่อ total · ยอดที่ถูกซ่อน (<MIN_CELL) ไม่แสดงร้อยละ เพราะย้อนคำนวณตัวเลขได้"""
+    if not n or not total:
+        return ""
+    if MIN_CELL and n < MIN_CELL and not g.get("user"):
+        return ""
+    return f"{n * 100 / total:.1f}%"
 
 
 @app.context_processor

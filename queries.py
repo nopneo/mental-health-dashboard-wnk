@@ -552,6 +552,32 @@ def invalidate():
 
 # ---------------------------------------------------------------- สรุป
 
+#: SMI-V แยกตามชนิดโรค (นับคนละกลุ่มเดียว เรียงลำดับตามนี้) — ดูจากรหัส dx ในช่วงที่เลือก
+SMIV_DX = [
+    ("psy", "จิตเวช (โรคจิต / Bipolar / อื่น ๆ)", "ไม่มีรหัสสารเสพติด และไม่ใช่ซึมเศร้าอย่างเดียว"),
+    ("mdd", "ซึมเศร้า (MDD)", "มีเฉพาะรหัสซึมเศร้า F32–F39"),
+    ("psy_sub", "จิตเวช + สารเสพติด", "มีทั้งรหัสจิตเวช/ซึมเศร้า และ F10–F19"),
+    ("sub", "สารเสพติดอย่างเดียว", "มีเฉพาะรหัส F10–F19"),
+    ("none", "ยังไม่มีรหัสโรคจิตเวช", "ในช่วงนี้มีเพียง X60–X84 / 8Q / ยาฉีด"),
+]
+_PSY_GROUPS = ("psy", "bip", "org", "anx", "dev", "oth")
+
+
+def smiv_dx(p):
+    """กลุ่มโรคของผู้ป่วย SMI-V (key ใน SMIV_DX) · None ถ้าไม่ใช่ SMI-V"""
+    if not p["smiv"]:
+        return None
+    g = p["groups"]
+    sub = "sub" in g
+    psy = any(k in g for k in _PSY_GROUPS)
+    dep = "dep" in g
+    if sub:
+        return "psy_sub" if (psy or dep) else "sub"
+    if psy:
+        return "psy"
+    return "mdd" if dep else "none"
+
+
 FLAGS = {
     "missed": ("ขาดนัด", lambda p: p["missed"]),
     "lai": ("ผู้ป่วยยาฉีด", lambda p: p["lai"]),
@@ -571,6 +597,8 @@ FLAGS = {
 }
 for _lv, _name in SMIV_LEVELS.items():
     FLAGS[f"smiv{_lv}"] = (_name.split(" ")[0], lambda p, lv=_lv: lv in p["smiv"])
+for _k, _name, _ in SMIV_DX:
+    FLAGS[f"smivdx_{_k}"] = (f"SMI-V · {_name}", lambda p, k=_k: smiv_dx(p) == k)
 
 
 def filter_patients(pts, pcu=None, color=None, flag=None, group=None, q=None, allowed_pcu="all"):
@@ -735,7 +763,10 @@ def summary(pts, today=None):
             "levels": [{"lv": lv, "flag": f"smiv{lv}", "label": lb,
                         "n": sum(1 for p in smiv_pts if lv in p["smiv"]),
                         "sub": sum(1 for p in smiv_pts if lv in p["smiv"] and p["sub_last"])}
-                       for lv, lb in SMIV_LEVELS.items()]}
+                       for lv, lb in SMIV_LEVELS.items()],
+            "dx": [{"key": k, "flag": f"smivdx_{k}", "label": lb, "hint": hint,
+                    "n": sum(1 for p in smiv_pts if smiv_dx(p) == k)}
+                   for k, lb, hint in SMIV_DX]}
 
     by_pcu = []
     for code in PCU_ORDER:
