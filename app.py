@@ -20,6 +20,7 @@ from flask import (Flask, abort, flash, g, redirect, render_template, request, s
 
 import db
 import hosxp_auth
+import login_notify
 import queries
 import store
 from cache import TTLCache
@@ -293,8 +294,11 @@ def login():
             session["uid"] = u["id"]
             g.user = u
             audit("login", detail=via)
+            login_notify.record("new" if via == "hosxp_new" else "ok", u["username"], client_ip(),
+                                via=via, admin=bool(u.get("is_admin")))
             return redirect(_safe_next(request.args.get("next") or "") or url_for("patients"))
         store.log(username, "login_fail", ip=client_ip())
+        login_notify.record("fail", username, client_ip())
         flash("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
     return render_template("login.html")
 
@@ -322,6 +326,19 @@ def _load_user():
     นอก รพ. ถือว่าไม่ได้ login เสมอ (session เก่าที่ login ไว้ก่อนเปิดข้อจำกัด ไม่ทำให้เห็นตัวเลขเต็ม)"""
     uid = session.get("uid") if list_allowed() else None
     g.user = store.get_user(uid) if uid else None
+
+
+#: แจ้งเตือนการเข้าระบบเข้ากลุ่ม LINE (MOPH Notify) — ตั้งค่าที่ /notify (ปิดไว้เป็นค่าเริ่มต้น)
+#: เปิดหน้าตั้งค่าได้: ผู้ดูแลของแอป (is_admin) หรือชื่อใน MH_NOTIFY_ADMINS · เฉพาะเครื่องใน รพ.
+def _ln_user():
+    _load_user()
+    return g.get("user") or {}
+
+
+login_notify.init(app, data_dir=store.DATA_DIR, title="Mental Health Dashboard",
+                  current_user=lambda: _ln_user().get("username"), from_lan=lambda: from_lan(),
+                  is_admin=lambda: bool(_ln_user().get("is_admin")), admins=lambda: os.getenv("MH_NOTIFY_ADMINS", ""),
+                  known_user=lambda n: store.find_user(n) is not None)
 
 
 @app.route("/")
