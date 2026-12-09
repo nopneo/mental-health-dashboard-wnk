@@ -31,7 +31,7 @@ DB_TIMEOUT = int(os.getenv("MH_DB_TIMEOUT", "60"))
 MODE = os.getenv("MH_DB_MODE") or ("direct" if DB_PASS else "ssh")
 
 
-def _fetch_direct(sql):
+def _fetch_direct(sql, args=None):
     import pymysql
 
     conn = pymysql.connect(
@@ -48,14 +48,24 @@ def _fetch_direct(sql):
     )
     try:
         with conn.cursor() as cur:
-            cur.execute(sql)
+            cur.execute(sql, args)
             return cur.fetchall()
     finally:
         conn.close()
 
 
-def _fetch_ssh(sql):
+def _bind(sql, args):
+    """แทนพารามิเตอร์ลง SQL สำหรับโหมด ssh — escape แบบเดียวกับ pymysql"""
+    if args is None:
+        return sql
+    from pymysql.converters import escape_item
+
+    return sql % tuple(escape_item(v, "utf8") for v in args)
+
+
+def _fetch_ssh(sql, args=None):
     """รันผ่าน ssh แล้วแปลง TSV กลับเป็น list[dict]"""
+    sql = _bind(sql, args)
     remote = (
         "mariadb --default-character-set=tis620 --batch --raw "
         f"{shlex.quote(DB_NAME)} -e {shlex.quote(' '.join(sql.split()))}"
@@ -80,13 +90,13 @@ def _fetch_ssh(sql):
     return rows
 
 
-def fetch(sql):
-    rows = _fetch_direct(sql) if MODE == "direct" else _fetch_ssh(sql)
+def fetch(sql, args=None):
+    rows = _fetch_direct(sql, args) if MODE == "direct" else _fetch_ssh(sql, args)
     return [{k: (float(v) if isinstance(v, Decimal) else v) for k, v in r.items()} for r in rows]
 
 
-def fetch_one(sql):
-    rows = fetch(sql)
+def fetch_one(sql, args=None):
+    rows = fetch(sql, args)
     return rows[0] if rows else {}
 
 

@@ -118,6 +118,13 @@ def check_login(username, password):
     return None
 
 
+def get_user_by_name(username):
+    """บัญชีที่เปิดใช้อยู่ตามชื่อ — ใช้ตอน login ด้วยรหัส HOSxP (ชื่อในแอปต้องตรงกับ loginname ของ HOSxP)"""
+    with conn() as c:
+        u = c.execute("select * from users where username = ? and active = 1", (username,)).fetchone()
+    return dict(u) if u else None
+
+
 def get_user(user_id):
     with conn() as c:
         u = c.execute("select * from users where id = ? and active = 1", (user_id,)).fetchone()

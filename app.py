@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from flask import (Flask, abort, flash, g, redirect, render_template, request, send_file, session, url_for)
 
 import db
+import hosxp_auth
 import queries
 import store
 from cache import TTLCache
@@ -79,6 +80,8 @@ VERSION = "0.4.2"
 MIN_CELL = int(os.getenv("MH_PUBLIC_MIN_CELL", "5"))
 #: login ผิดเกินจำนวนนี้ใน LOGIN_WINDOW นาที → ปฏิเสธชั่วคราว (ตามชื่อผู้ใช้ / ตาม IP)
 LOGIN_MAX_USER, LOGIN_MAX_IP, LOGIN_WINDOW = 10, 30, 15
+#: ใน รพ. ใช้รหัส HOSxP ของชื่อเดียวกันได้ (เฉพาะบัญชีที่มีในแอป) · MH_HOSXP_LOGIN=0 เพื่อปิด
+HOSXP_LOGIN = os.getenv("MH_HOSXP_LOGIN", "1") == "1"
 
 
 @app.after_request
@@ -231,7 +234,7 @@ def hidden(n):
 def _ctx():
     img = lambda n: os.path.exists(os.path.join(_HERE, "static", "img", n))
     return {"version": VERSION, "csrf_token": _csrf_token, "user": g.get("user"), "min_cell": MIN_CELL, "hidden": hidden,
-            "list_ok": list_allowed(),
+            "list_ok": list_allowed(), "hosxp_on": HOSXP_LOGIN,
             "hospital": hospital_name(), "hospital_en": os.getenv("MH_HOSPITAL_NAME_EN", ""),
             "contact": os.getenv("MH_CONTACT", "งานสุขภาพจิต " + hospital_name()),
             "logo_url": url_for("static", filename="img/hospital_logo.png" if img("hospital_logo.png") else "img/logo.png"),
@@ -267,13 +270,18 @@ def login():
         if by_user >= LOGIN_MAX_USER or by_ip >= LOGIN_MAX_IP:
             flash(f"ใส่รหัสผิดหลายครั้งเกินไป ลองใหม่อีก {LOGIN_WINDOW} นาที")
             return render_template("login.html"), 429
-        u = store.check_login(username, request.form.get("password", ""))
+        pw = request.form.get("password", "")
+        u, via = store.check_login(username, pw), None
+        if u is None and HOSXP_LOGIN and from_lan():   # รหัส HOSxP (ตรวจสด) · สิทธิ์ตามบัญชีในแอป
+            cand = store.get_user_by_name(username)
+            if cand and hosxp_auth.check(cand["username"], pw, db.fetch_one):
+                u, via = cand, "hosxp"
         if u:
             session.clear()
             session.permanent = True
             session["uid"] = u["id"]
             g.user = u
-            audit("login")
+            audit("login", detail=via)
             return redirect(_safe_next(request.args.get("next") or "") or url_for("patients"))
         store.log(username, "login_fail", ip=client_ip())
         flash("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
