@@ -23,6 +23,7 @@
   </nav>
   <div class="who">
     <span>{{ user.display }}<small>{{ 'ทุก รพ.สต.' if user.hospcode == 'all' else 'รพ.สต.' ~ PCU_NAME.get(user.hospcode, user.hospcode) }}</small></span>
+    {% if login_notify_allowed() %}<a class="btn ghost sm" href="{{ url_for('login_notify_page') }}">ตั้งค่าแจ้งเตือน</a>{% endif %}
     <form method="post" action="{{ url_for('logout') }}">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn ghost sm">ออกจากระบบ</button>

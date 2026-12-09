@@ -8,7 +8,7 @@ import re
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = ["app.py", "cache.py", "db.py", "queries.py", "store.py", "hosxp_auth.py", "manage.py", "requirements.txt",
+FILES = ["app.py", "cache.py", "db.py", "queries.py", "store.py", "hosxp_auth.py", "login_notify.py", "manage.py", "requirements.txt",
          ".env.example", "village_pcu.example.csv", "README.md", "INSTALL.md", "LICENSE", "NOTICE.md",
          "SECURITY.md", "CHANGELOG.md", os.path.join("docs", "MH_Dashboard_install_manual.pdf")]
 DIRS = ["templates", "static", "deploy"]
