@@ -118,11 +118,24 @@ def check_login(username, password):
     return None
 
 
-def get_user_by_name(username):
-    """บัญชีที่เปิดใช้อยู่ตามชื่อ — ใช้ตอน login ด้วยรหัส HOSxP (ชื่อในแอปต้องตรงกับ loginname ของ HOSxP)"""
+def find_user(username):
+    """แถวผู้ใช้ตามชื่อ ทั้งที่เปิดและปิดใช้ (None = ยังไม่มี) — ใช้ตอน login ด้วยรหัส HOSxP"""
     with conn() as c:
-        u = c.execute("select * from users where username = ? and active = 1", (username,)).fetchone()
+        u = c.execute("select * from users where username = ?", (username,)).fetchone()
     return dict(u) if u else None
+
+
+def create_hosxp_user(username):
+    """ผู้ใช้ HOSxP ที่ยังไม่มีในแอป: สร้างบัญชีทั่วไป (ไม่ใช่ admin) รหัสแอปสุ่มที่ไม่มีใครรู้
+    → เข้าได้ด้วยรหัส HOSxP จากใน รพ. เท่านั้น · admin ปิด/ตั้งรหัสให้ภายหลังได้ตามปกติ"""
+    import secrets
+    import sqlite3
+    try:
+        add_user(username, secrets.token_urlsafe(32), username)
+    except sqlite3.IntegrityError:   # อีก worker สร้างไปพร้อมกัน
+        pass
+    u = find_user(username)
+    return u if u and u["active"] else None
 
 
 def get_user(user_id):

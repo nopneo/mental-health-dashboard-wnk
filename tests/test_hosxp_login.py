@@ -37,8 +37,9 @@ def hosxp(monkeypatch):
     def fetch_one(sql, args=None):
         calls.append(args)
         assert "opduser" in sql and args and len(args) == 1
-        h, d = accounts.get(args[0], (None, None))
-        return {"h": h, "d": d} if h else {}
+        k = next((k for k in accounts if k.lower() == args[0].lower()), None)   # MariaDB เทียบไม่สนตัวพิมพ์
+        h, d = accounts.get(k, (None, None))
+        return {"u": k, "h": h, "d": d} if h else {}
     monkeypatch.setattr(db, "fetch_one", fetch_one)
     return accounts, calls
 
@@ -53,7 +54,7 @@ def login(client, username="nurse1", password="secret-pass-1"):
     (_md5(HPW), "N", HPW, True), (_md5(HPW).upper(), "", HPW, True), (_md5(HPW), "N", "wrong", False),
     (_md5(HPW), "Y", HPW, False), ("", "N", "", False), (_md5("ทดสอบ12"), None, "ทดสอบ12", True)])
 def test_check(stored, disabled, pw, ok):
-    assert hosxp_auth.check("u", pw, lambda sql, args: {"h": stored, "d": disabled}) is ok
+    assert hosxp_auth.check("u", pw, lambda sql, args: {"u": "u", "h": stored, "d": disabled}) is ok
 
 
 def test_check_db_error_is_false():
@@ -77,14 +78,13 @@ def test_hosxp_password_change_takes_effect(client, hosxp):
     assert login(client, password="new-pass-9").status_code == 302
 
 
-def test_account_not_in_app_is_refused(client, hosxp):
-    hosxp[0]["stranger"] = (_md5(HPW), "N")
-    assert login(client, "stranger", HPW).status_code == 200 and hosxp[1] == []
+def test_name_not_in_hosxp_is_refused(client, hosxp):
+    assert login(client, "stranger", HPW).status_code == 200 and store.find_user("stranger") is None
 
 
 def test_inactive_account_is_refused(client, hosxp):
     store.set_active("nurse1", False)
-    assert login(client, password=HPW).status_code == 200
+    assert login(client, password=HPW).status_code == 200 and hosxp[1] == []
 
 
 def test_not_from_lan_never_asks_hosxp(client, hosxp, monkeypatch):
@@ -100,3 +100,32 @@ def test_can_be_turned_off(client, hosxp, monkeypatch):
 
 def test_login_page_hint(client, hosxp):
     assert "รหัสเดียวกับโปรแกรม HOSxP" in client.get("/login").get_data(as_text=True)
+
+
+def test_hosxp_user_without_account_gets_regular_account(client, hosxp):
+    hosxp[0]["midwife7"] = (_md5(HPW), "N")
+    assert login(client, "midwife7", HPW).status_code == 302
+    u = store.find_user("midwife7")
+    assert u and u["active"] == 1 and u["is_admin"] == 0
+    assert any(a["action"] == "login" and a["detail"] == "hosxp_new" for a in store.audit(username="midwife7"))
+    assert store.check_login("midwife7", HPW) is None            # ไม่ได้เก็บรหัส HOSxP ไว้ในแอป
+
+
+def test_wrong_hosxp_password_creates_nothing(client, hosxp):
+    hosxp[0]["midwife7"] = (_md5(HPW), "N")
+    assert login(client, "midwife7", "nope").status_code == 200
+    assert store.find_user("midwife7") is None
+
+
+def test_case_must_match_hosxp_loginname(client, hosxp):
+    hosxp[0]["ADMIN"] = (_md5(HPW), "N")                         # ฐาน HOSxP เทียบไม่สนตัวพิมพ์
+    store.add_user("admin", "admin-pass-123", "ผู้ดูแล", is_admin=True)
+    assert login(client, "admin", HPW).status_code == 200
+    assert login(client, "Admin", HPW).status_code == 200
+    assert store.find_user("Admin") is None
+
+
+def test_disabled_hosxp_account_creates_nothing(client, hosxp):
+    hosxp[0]["old1"] = (_md5(HPW), "Y")
+    assert login(client, "old1", HPW).status_code == 200
+    assert store.find_user("old1") is None

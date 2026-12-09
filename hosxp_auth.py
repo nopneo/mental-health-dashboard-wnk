@@ -11,7 +11,7 @@ import logging
 
 log = logging.getLogger(__name__)
 
-SQL = "select passweb as h, account_disable as d from opduser where loginname = %s limit 1"
+SQL = "select loginname as u, passweb as h, account_disable as d from opduser where loginname = %s limit 1"
 DISABLED = {"Y", "1", "T", "TRUE"}
 
 
@@ -36,7 +36,9 @@ def check(username, password, fetch_one):
         log.warning("HOSxP login check failed: %s", type(e).__name__)
         return False
     stored = str(row.get("h") or "").strip().lower()
-    if not stored or str(row.get("d") or "").strip().upper() in DISABLED:
+    # loginname ต้องตรงทุกตัวอักษร (ฐาน HOSxP เทียบแบบไม่สนตัวพิมพ์: "admin" จะไปเจอบัญชี "ADMIN" ของคนอื่น)
+    same = str(row.get("u") or "") == username
+    if not stored or not same or str(row.get("d") or "").strip().upper() in DISABLED:
         hmac.compare_digest(given, "0" * 32)
         return False
     return hmac.compare_digest(given, stored)
