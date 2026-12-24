@@ -54,13 +54,13 @@ def login(client, username="nurse1", password="secret-pass-1"):
     (_md5(HPW), "N", HPW, True), (_md5(HPW).upper(), "", HPW, True), (_md5(HPW), "N", "wrong", False),
     (_md5(HPW), "Y", HPW, False), ("", "N", "", False), (_md5("ทดสอบ12"), None, "ทดสอบ12", True)])
 def test_check(stored, disabled, pw, ok):
-    assert hosxp_auth.check("u", pw, lambda sql, args: {"u": "u", "h": stored, "d": disabled}) is ok
+    assert bool(hosxp_auth.check("u", pw, lambda sql, args: {"u": "u", "h": stored, "d": disabled})) is ok
 
 
 def test_check_db_error_is_false():
     def boom(sql, args):
         raise ConnectionError("down")
-    assert hosxp_auth.check("u", HPW, boom) is False
+    assert hosxp_auth.check("u", HPW, boom) is None
 
 
 def test_lan_login_with_hosxp_password(client, hosxp):
@@ -144,3 +144,28 @@ def test_login_events_reach_login_notify(client, hosxp, monkeypatch, tmp_path):
     login(client, "midwife7", HPW)
     assert "ใส่รหัสผิด 3 ครั้ง" in sent[0] and "nurse1" in sent[0]
     assert "เข้าครั้งแรก" in sent[1] and "midwife7" in sent[1]
+
+
+def test_any_letter_case_uses_hosxp_name(client, hosxp):
+    hosxp[0]["midwife7"] = (_md5(HPW), "N")
+    assert login(client, "Midwife7", HPW).status_code == 302                  # ครั้งแรก: สร้างตามชื่อใน HOSxP
+    assert store.find_user("Midwife7") is None and store.find_user("midwife7")["is_admin"] == 0
+    client.post("/logout")
+    n = len(store.list_users())
+    with client.session_transaction() as s:
+        s.clear()
+    assert login(client, "MIDWIFE7", HPW).status_code == 302                  # ครั้งต่อไป: บัญชีเดิม
+    assert len(store.list_users()) == n
+
+
+def test_any_letter_case_keeps_deactivated_account_out(client, hosxp):
+    hosxp[0]["midwife7"] = (_md5(HPW), "N")
+    store.create_hosxp_user("midwife7")
+    store.set_active("midwife7", False)
+    assert login(client, "Midwife7", HPW).status_code == 200
+
+
+def test_letter_case_does_not_split_failure_count(client):
+    for u in ("nurse1", "Nurse1", "NURSE1"):
+        store.log(u, "login_fail", ip="192.168.1.9")
+    assert store.recent_failures("nURSE1", "", 15)[0] == 3

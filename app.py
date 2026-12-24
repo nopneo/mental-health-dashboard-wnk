@@ -286,8 +286,9 @@ def login():
         if u is None and HOSXP_LOGIN and from_lan() and username:
             # รหัส HOSxP (ตรวจสดทุกครั้ง) · มีบัญชีแล้ว = สิทธิ์ตามบัญชี · ยังไม่มี = สร้างบัญชีทั่วไปให้ · ปิดไว้ = ไม่ให้เข้า
             row = store.find_user(username)
-            if (row is None or row["active"]) and hosxp_auth.check(username, pw, db.fetch_one):
-                u, via = (row, "hosxp") if row else (store.create_hosxp_user(username), "hosxp_new")
+            name = hosxp_auth.check(username, pw, db.fetch_one) if row is None or row["active"] else None
+            if name:
+                u, via = store.hosxp_account(username, name)
         if u:
             session.clear()
             session.permanent = True

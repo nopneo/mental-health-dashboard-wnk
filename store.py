@@ -138,6 +138,19 @@ def create_hosxp_user(username):
     return u if u and u["active"] else None
 
 
+def hosxp_account(typed, name):
+    """(ผู้ใช้, via) ของชื่อ HOSxP ที่ตรวจรหัสผ่านแล้ว · ยังไม่มี = สร้างบัญชีทั่วไป · ปิดไว้ = (None, None)
+    พิมพ์ตัวพิมพ์ไม่ตรงกับ HOSxP แล้วในแอปมีบัญชีอื่นที่ต่างกันแค่ตัวพิมพ์ (เช่น admin กับ ADMIN) = ไม่ให้เข้า กันสับคน"""
+    if typed != name:
+        with conn() as c:
+            if c.execute("select 1 from users where lower(username) = lower(?) and username <> ?", (name, name)).fetchone():
+                return None, None
+    row = find_user(name)
+    if row:
+        return (row, "hosxp") if row["active"] else (None, None)
+    return create_hosxp_user(name), "hosxp_new"
+
+
 def get_user(user_id):
     with conn() as c:
         u = c.execute("select * from users where id = ? and active = 1", (user_id,)).fetchone()
@@ -202,6 +215,6 @@ def recent_failures(username, ip, minutes):
     since = (datetime.now() - timedelta(minutes=minutes)).isoformat(timespec="seconds")
     with conn() as c:
         q = "select count(*) from audit_log where action = 'login_fail' and at >= ? and {} = ?"
-        by_user = c.execute(q.format("username"), (since, username)).fetchone()[0]
+        by_user = c.execute(q.format("lower(username)"), (since, username.lower())).fetchone()[0]   # สลับตัวพิมพ์ = ชื่อเดียวกัน
         by_ip = c.execute(q.format("ip"), (since, ip)).fetchone()[0] if ip else 0
     return by_user, by_ip
