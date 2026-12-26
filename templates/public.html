@@ -159,17 +159,17 @@
         <span><span class="t">Diagnosis Group</span> <span class="st">กลุ่มโรค (ราย)</span></span></header>
       <div class="body">
         {% set gmax = s.groups|map(attribute='n')|max %}
-        <div class="hbars">
+        <div class="hbars inline">
           {% for g in s.groups if g.n %}
           <div class="hb"><span class="nm">{{ g.name }}</span>
             <span class="bar"><span class="track"><span class="fill" style="width:{{ (g.n * 100 / gmax)|round(1) }}%"></span></span>
               <span class="vl">{{ g.n }}</span></span></div>
           {% endfor %}
         </div>
-        <div class="note"><span class="nt">หนึ่งคนอาจมีหลายกลุ่มโรค · ผู้ป่วยยาฉีดนับในกลุ่มโรคจิต · นอนไม่หลับ (F51) แยกไม่นับในยอดหลัก</span></div>
+        <div class="note"><span class="nt">หนึ่งคนอาจมีหลายกลุ่มโรค · ผู้ป่วยยาฉีดนับในกลุ่มโรคจิต · นอนไม่หลับ (F51) แยกไม่นับในยอดหลัก · ซึมเศร้าแยกตามอายุคิดจาก F32–F39</span></div>
 
         <div class="mini-h" style="margin-top:16px">😔 ซึมเศร้า แยกตามอายุ</div>
-        <div class="hbars">
+        <div class="hbars inline">
           {% set dmax2 = [s.dep_age|map(attribute='n')|max, 1]|max %}
           {% for d in s.dep_age %}
           <div class="hb"><span class="nm"><a href="{{ url_for('patients', flag=d.flag) }}">{{ d.label }}</a></span>
@@ -177,33 +177,6 @@
               <span class="vl">{{ d.n|cell }}</span></span></div>
           {% endfor %}
         </div>
-
-        <div class="mini-h" style="margin-top:16px">⚠️ SMI-V (จิตเวชเสี่ยงสูงก่อความรุนแรง) · Special PP</div>
-        <table class="t">
-          <thead><tr><th>ระดับ</th><th>ทั้งหมด</th><th>ร่วมกับสารเสพติด</th></tr></thead>
-          <tbody>
-            {% for l in s.smiv.levels %}
-            <tr><td class="l"><a href="{{ url_for('patients', flag=l.flag) }}">{{ l.label }}</a></td>
-              <td><b>{{ l.n|cell }}</b></td><td>{{ l.sub|cell }}</td></tr>
-            {% endfor %}
-            <tr><td class="l"><a href="{{ url_for('patients', flag='smiv') }}"><b>รวม (นับคนไม่ซ้ำ)</b></a></td>
-              <td><b>{{ s.smiv.total|cell }}</b></td>
-              <td><a href="{{ url_for('patients', flag='smiv_sub') }}">{{ s.smiv.sub|cell }}</a></td></tr>
-          </tbody>
-        </table>
-        <div class="note"><span class="nt">นับคนไม่ซ้ำ — หนึ่งคนอาจมีหลายระดับ · ร่วมกับสารเสพติด = มี dx F10–F19 ใน {{ pw }} · อายุซึมเศร้าคิดจากผู้ป่วยในทะเบียน (F32–F39)</span></div>
-
-        <div class="mini-h" style="margin-top:16px">🧩 SMI-V แยกตามชนิดโรค (คนละกลุ่ม รวม = {{ s.smiv.total|cell }} ราย)</div>
-        <table class="t">
-          <thead><tr><th>กลุ่ม</th><th>ราย</th><th>ร้อยละ</th></tr></thead>
-          <tbody>
-            {% for d in s.smiv.dx if d.n or d.key != 'none' %}
-            <tr><td class="l"><a href="{{ url_for('patients', flag=d.flag) }}" title="{{ d.hint }}">{{ d.label }}</a></td>
-              <td><b>{{ d.n|cell }}</b></td><td>{{ d.n|pct(s.smiv.total) }}</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        <div class="note"><span class="nt">จัดจากรหัส dx ใน {{ pw }} · ร้อยละ = สัดส่วนของ SMI-V ทั้งหมด · "จิตเวช" = โรคจิต/Bipolar/สมองเสื่อม/วิตกกังวล/อื่น ๆ ที่ไม่มีรหัสสารเสพติด · ซึมเศร้าที่มีรหัสสารเสพติดนับใน "จิตเวช + สารเสพติด"</span></div>
       </div>
     </section>
 
@@ -212,7 +185,7 @@
         <span><span class="t">Long-acting Injection</span> <span class="st">ผู้ป่วยยาฉีด</span></span></header>
       <div class="body">
         <div class="donut-wrap">
-          {{ donut(s.lai_status, k.lai) }}
+          {{ donut(s.lai_status, k.lai, 'ราย', 126) }}
           {{ legend(s.lai_status) }}
         </div>
         <div class="mini-h" style="margin-top:14px">💉 ยาที่ใช้ (ครั้งล่าสุด)</div>
@@ -229,10 +202,48 @@
     </section>
   </div>
 
-  <!-- ============================== 5. IPD/Refer | 6. profile | 7. screening -->
+  <!-- ====================================================== 5. SMI-V -->
+  <section class="block">
+    <header><span class="no">5</span>
+      <span><span class="t">SMI-V</span> <span class="st">จิตเวชเสี่ยงสูงก่อความรุนแรง · จาก Special PP</span></span>
+      <span class="filters"><a class="chip" href="{{ url_for('patients', flag='smiv') }}">รวม {{ s.smiv.total|cell }} ราย</a>
+        <a class="chip" href="{{ url_for('patients', flag='smiv_sub') }}">ร่วมกับสารเสพติด {{ s.smiv.sub|cell }} ราย</a></span></header>
+    <div class="body duo">
+      <div>
+        <div class="mini-h">⚠️ แยกตามระดับ</div>
+        <table class="t">
+          <thead><tr><th>ระดับ</th><th>ทั้งหมด</th><th>ร่วมกับสารเสพติด</th></tr></thead>
+          <tbody>
+            {% for l in s.smiv.levels %}
+            <tr><td class="l"><a href="{{ url_for('patients', flag=l.flag) }}">{{ l.label }}</a></td>
+              <td><b>{{ l.n|cell }}</b></td><td>{{ l.sub|cell }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="note"><span class="nt">หนึ่งคนอาจมีหลายระดับ ผลบวกจึงเกินยอดรวมได้ · ร่วมกับสารเสพติด = มี dx F10–F19 ใน {{ pw }}</span></div>
+      </div>
+      <div>
+        <div class="mini-h">🧩 แยกตามชนิดโรค</div>
+        <table class="t">
+          <thead><tr><th>กลุ่ม</th><th>ราย</th><th>ร้อยละของ SMI-V</th></tr></thead>
+          <tbody>
+            {% for d in s.smiv.dx if d.n or d.key != 'none' %}
+            {% set pc = d.n|pct(s.smiv.total) %}
+            <tr><td class="l"><a href="{{ url_for('patients', flag=d.flag) }}" title="{{ d.hint }}">{{ d.label }}</a></td>
+              <td><b>{{ d.n|cell }}</b></td>
+              <td>{% if pc %}<span class="pcb"><span class="track"><span class="fill" style="width:{{ pc }}"></span></span><span class="pv">{{ pc }}</span></span>{% else %}–{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="note"><span class="nt">นับคนละกลุ่มเดียว จัดจากรหัส dx ใน {{ pw }} · "จิตเวช" = โรคจิต/Bipolar/สมองเสื่อม/วิตกกังวล/อื่น ๆ ที่ไม่มีรหัสสารเสพติด · ซึมเศร้าที่มีรหัสสารเสพติดนับใน "จิตเวช + สารเสพติด"</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== 6. IPD/Refer | 7. profile | 8. screening -->
   <div class="row c3">
     <section class="block">
-      <header><span class="no">5</span>
+      <header><span class="no">6</span>
         <span><span class="t">Admit · D/C · Refer</span> <span class="st">การรักษาต่อเนื่อง</span></span></header>
       <div class="body">
         <div class="ipdgrid">
@@ -258,9 +269,9 @@
     </section>
 
     <section class="block">
-      <header><span class="no">6</span>
+      <header><span class="no">7</span>
         <span><span class="t">Patient Profile</span> <span class="st">อายุ · เพศ</span></span></header>
-      <div class="body">
+      <div class="body fillcol">
         <div class="mini-h">👥 ช่วงอายุ</div>
         {% set amax = (s.age|map(attribute='value')|max) or 1 %}
         <div class="bars">
@@ -279,7 +290,7 @@
     </section>
 
     <section class="block">
-      <header><span class="no">7</span>
+      <header><span class="no">8</span>
         <span><span class="t">Screening</span> <span class="st">คัดกรองซึมเศร้า/ฆ่าตัวตาย {{ pw }}</span></span></header>
       <div class="body">
         {% set sc = s.screen %}
@@ -309,9 +320,9 @@
     </section>
   </div>
 
-  <!-- ====================================================== 8. รพ.สต. -->
+  <!-- ====================================================== 9. รพ.สต. -->
   <section class="block">
-    <header><span class="no">8</span>
+    <header><span class="no">9</span>
       <span><span class="t">By Health Unit</span> <span class="st">แยกตาม รพ.สต. (จับคู่จากที่อยู่ ตำบล + หมู่)</span></span>
       <span class="filters"><span class="chip">🔒 คลิกชื่อหน่วยเพื่อดูรายชื่อ (ต้องเข้าสู่ระบบ)</span></span></header>
     <div class="body">
@@ -340,10 +351,10 @@
     </div>
   </section>
 
-  <!-- ============================== 9. trend | 10. alert -->
+  <!-- ============================== 10. trend | 11. alert -->
   <div class="row c2">
     <section class="block fy">
-      <header><span class="no">9</span>
+      <header><span class="no">10</span>
         <span><span class="t">Yearly Trend</span> <span class="st">ผู้ป่วยรายปีงบประมาณ</span></span>
         <span class="filters"><a class="chip" style="text-decoration:none" href="{{ url_for('yearly') }}">📈 ดูทั้งหมด</a></span></header>
       <div class="body">
@@ -384,7 +395,7 @@
     </section>
 
     <section class="block alert-card">
-      <header><span class="no">10</span>
+      <header><span class="no">11</span>
         <span><span class="t">Alert & Action</span> <span class="st">เรื่องที่ต้องติดตาม</span></span></header>
       <div class="body">
         <table class="t alerts">
