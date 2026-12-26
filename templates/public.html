@@ -15,10 +15,10 @@
 <svg viewBox="0 0 42 42" width="{{ size }}" height="{{ size }}" style="flex:none" role="img">
   <circle cx="21" cy="21" r="{{ r }}" fill="none" stroke="#f1ebff" stroke-width="7.4"></circle>
   {% set ns = namespace(off=25) %}
-  {% for it in items %}{% if it.pct > 0 %}
+  {% for it in items %}{% if it.pct %}
   <circle cx="21" cy="21" r="{{ r }}" fill="none" stroke="{{ it.color }}" stroke-width="7.4"
           stroke-dasharray="{{ it.pct }} {{ 100 - it.pct }}" stroke-dashoffset="{{ ns.off }}">
-    <title>{{ it.label }} {{ it.value }} {{ unit }} ({{ it.pct }}%)</title></circle>
+    <title>{{ it.label }} {{ it.value|cell }} {{ unit }} ({{ it.pct }}%)</title></circle>
   {% set ns.off = ns.off - it.pct %}
   {% endif %}{% endfor %}
   <text x="21" y="21.4" text-anchor="middle" font-size="{{ vsize }}" font-family="Kanit" font-weight="700" fill="#3b1d6e">{{ total }}</text>
@@ -31,7 +31,7 @@
   {% for it in items %}
   <div class="li"><span class="dot" style="background:{{ it.color }}"></span>
     <span class="nm" title="{{ it.label }}">{{ it.label }}</span>
-    <span class="vl">{{ it.value }}</span><span class="pc">({{ it.pct }}%)</span></div>
+    <span class="vl">{{ it.value|cell }}</span><span class="pc">{% if it.pct is not none %}({{ it.pct }}%){% endif %}</span></div>
   {% endfor %}
 </div>
 {% endmacro %}
@@ -89,19 +89,19 @@
       <div class="kpis">
         <div class="kpi g-purple"><span class="e">🧠</span>
           <div class="l">ผู้ป่วยในความดูแล<small>Active Patients</small></div>
-          <div class="v">{{ '{:,}'.format(k.total) }}</div><div class="u">ราย · ไม่รวมนอนไม่หลับ {{ k.slp_only }} ราย</div>
+          <div class="v">{{ k.total|cell }}</div><div class="u">ราย · ไม่รวมนอนไม่หลับ {{ k.slp_only|cell }} ราย</div>
         </div>
         <div class="kpi g-pink-d"><span class="e">🌱</span>
           <div class="l">รายใหม่<small>New Cases ปีงบ {{ k.fy }}</small></div>
-          <div class="v">{{ k.new_fy }}</div><div class="u">ราย · วินิจฉัยครั้งแรก</div>
+          <div class="v">{{ k.new_fy|cell }}</div><div class="u">ราย · วินิจฉัยครั้งแรก</div>
         </div>
         <div class="kpi g-teal"><span class="e">💉</span>
           <div class="l">ผู้ป่วยยาฉีด<small>Long-acting Injection</small></div>
-          <div class="v">{{ k.lai }}</div><div class="u">ราย · ฉีดตามรอบ {{ s.lai_ontime_pct }}%</div>
+          <div class="v">{{ k.lai|cell }}</div><div class="u">ราย{% if s.lai_ontime_pct is not none %} · ฉีดตามรอบ {{ s.lai_ontime_pct }}%{% endif %}</div>
         </div>
         <div class="kpi g-orange"><span class="e">📅</span>
           <div class="l">ขาดนัด<small>Missed Appointment</small></div>
-          <div class="v">{{ k.missed }}</div><div class="u">ราย · เกิน 30 วัน {{ k.missed_30 }} ราย</div>
+          <div class="v">{{ k.missed|cell }}</div><div class="u">ราย · เกิน 30 วัน {{ k.missed_30|cell }} ราย</div>
         </div>
         <div class="kpi g-blue"><span class="e">🛏</span>
           <div class="l">นอน รพ. ตอนนี้<small>Admitted</small></div>
@@ -109,7 +109,7 @@
         </div>
         <div class="kpi g-amber"><span class="e">🚐</span>
           <div class="l">ส่งต่อ<small>Refer Out {{ pw }}</small></div>
-          <div class="v">{{ k.refer_12m }}</div><div class="u">ราย · เดือนนี้ {{ k.refer_month|cell }} ราย</div>
+          <div class="v">{{ k.refer_12m|cell }}</div><div class="u">ราย · เดือนนี้ {{ k.refer_month|cell }} ราย</div>
         </div>
         <div class="kpi g-rose"><span class="e">🆘</span>
           <div class="l">เสี่ยงฆ่าตัวตายสูง<small>8Q ≥ 17</small></div>
@@ -129,13 +129,13 @@
           {% for it in s.colors_items %}
           <a class="lt {{ it.key }}" href="{{ url_for('patients', color=it.key) }}">
             <span class="h"><i></i>{{ it.label }}</span>
-            <span class="v">{{ '{:,}'.format(it.value) }}</span>
-            <span class="p">{{ it.pct }}%</span>
+            <span class="v">{{ it.value|cell }}</span>
+            <span class="p">{% if it.pct is not none %}{{ it.pct }}%{% endif %}</span>
           </a>
           {% endfor %}
         </div>
         <div class="stackbar" style="margin-top:12px">
-          {% for it in s.colors_items if it.value %}<span style="flex:{{ it.value }};background:{{ it.color }}" title="{{ it.label }} {{ it.value }} ราย"></span>{% endfor %}
+          {% for it in s.colors_items if it.value and s.colors_bar %}<span style="flex:{{ it.value }};background:{{ it.color }}" title="{{ it.label }} {{ it.value }} ราย"></span>{% endfor %}
         </div>
         <div class="mini-h" style="margin-top:16px">📋 ผลแยกตามเกณฑ์ 3 ข้อ</div>
         <table class="t">
@@ -143,14 +143,14 @@
           <tbody>
             {% for c in s.crit_counts %}
             <tr><td class="l">{{ {'med': '💊', 'care': '👨‍👩‍👧', 'sub': '🚭'}[c.key] }} {{ c.label }}</td>
-              <td><span class="pp good">{{ '{:,}'.format(c.good) }}</span></td>
-              <td>{% if c.bad %}<span class="pp bad">{{ '{:,}'.format(c.bad) }}</span>{% else %}–{% endif %}</td>
-              <td>{% if c.na %}<span class="pp flat">{{ '{:,}'.format(c.na) }}</span>{% else %}–{% endif %}</td></tr>
+              <td><span class="pp good">{{ c.good|cell if c.good else 0 }}</span></td>
+              <td>{% if c.bad %}<span class="pp bad">{{ c.bad|cell }}</span>{% else %}–{% endif %}</td>
+              <td>{% if c.na %}<span class="pp flat">{{ c.na|cell }}</span>{% else %}–{% endif %}</td></tr>
             {% endfor %}
           </tbody>
         </table>
         <div class="note">ดีครบ 3 ข้อ = <b style="color:#157a35">เขียว</b> · ไม่ดี 1 ข้อ = <b style="color:#92600a">เหลือง</b> · ไม่ดีตั้งแต่ 2 ข้อ = <b style="color:#b91c1c">แดง</b><br>
-          <span class="nt">ค่าเริ่มต้นจาก HOSxP (ขาดนัด · ยาฉีดเลยกำหนด · รหัสสารเสพติด 6 เดือน) · ยังประเมิน "ญาติดูแล" ไม่ครบ {{ '{:,}'.format(s.incomplete) }} ราย</span></div>
+          <span class="nt">ค่าเริ่มต้นจาก HOSxP (ขาดนัด · ยาฉีดเลยกำหนด · รหัสสารเสพติด 6 เดือน) · ยังประเมิน "ญาติดูแล" ไม่ครบ {{ s.incomplete|cell }} ราย</span></div>
       </div>
     </section>
 
@@ -158,22 +158,22 @@
       <header><span class="no">3</span>
         <span><span class="t">Diagnosis Group</span> <span class="st">กลุ่มโรค (ราย)</span></span></header>
       <div class="body">
-        {% set gmax = s.groups|map(attribute='n')|max %}
+        {% set gmax = [s.groups|map(attribute='n')|map('size')|max, 1]|max %}
         <div class="hbars inline">
           {% for g in s.groups if g.n %}
           <div class="hb"><span class="nm">{{ g.name }}</span>
-            <span class="bar"><span class="track"><span class="fill" style="width:{{ (g.n * 100 / gmax)|round(1) }}%"></span></span>
-              <span class="vl">{{ g.n }}</span></span></div>
+            <span class="bar"><span class="track"><span class="fill" style="width:{{ (g.n|size * 100 / gmax)|round(1) }}%"></span></span>
+              <span class="vl">{{ g.n|cell }}</span></span></div>
           {% endfor %}
         </div>
         <div class="note"><span class="nt">หนึ่งคนอาจมีหลายกลุ่มโรค · ผู้ป่วยยาฉีดนับในกลุ่มโรคจิต · นอนไม่หลับ (F51) แยกไม่นับในยอดหลัก · ซึมเศร้าแยกตามอายุคิดจาก F32–F39</span></div>
 
         <div class="mini-h" style="margin-top:16px">😔 ซึมเศร้า แยกตามอายุ</div>
         <div class="hbars inline">
-          {% set dmax2 = [s.dep_age|map(attribute='n')|max, 1]|max %}
+          {% set dmax2 = [s.dep_age|map(attribute='n')|map('size')|max, 1]|max %}
           {% for d in s.dep_age %}
           <div class="hb"><span class="nm"><a href="{{ url_for('patients', flag=d.flag) }}">{{ d.label }}</a></span>
-            <span class="bar"><span class="track"><span class="fill" style="width:{{ (d.n * 100 / dmax2)|round(1) }}%"></span></span>
+            <span class="bar"><span class="track"><span class="fill" style="width:{{ (d.n|size * 100 / dmax2)|round(1) }}%"></span></span>
               <span class="vl">{{ d.n|cell }}</span></span></div>
           {% endfor %}
         </div>
@@ -185,16 +185,16 @@
         <span><span class="t">Long-acting Injection</span> <span class="st">ผู้ป่วยยาฉีด</span></span></header>
       <div class="body">
         <div class="donut-wrap">
-          {{ donut(s.lai_status, k.lai, 'ราย', 126) }}
+          {{ donut(s.lai_status, k.lai|cell, 'ราย', 126) }}
           {{ legend(s.lai_status) }}
         </div>
         <div class="mini-h" style="margin-top:14px">💉 ยาที่ใช้ (ครั้งล่าสุด)</div>
-        {% set dmax = (s.lai_drugs|map(attribute='value')|max) if s.lai_drugs else 1 %}
+        {% set dmax = (s.lai_drugs|map(attribute='value')|map('size')|max) if s.lai_drugs else 1 %}
         <div class="hbars">
           {% for d in s.lai_drugs %}
           <div class="hb"><span class="nm">{{ d.name }}</span>
-            <span class="bar"><span class="track"><span class="fill" style="width:{{ (d.value * 100 / dmax)|round(1) }}%;background:linear-gradient(90deg,#0f9e93,#5eead4)"></span></span>
-              <span class="vl">{{ d.value }}</span></span></div>
+            <span class="bar"><span class="track"><span class="fill" style="width:{{ (d.value|size * 100 / dmax)|round(1) }}%;background:linear-gradient(90deg,#0f9e93,#5eead4)"></span></span>
+              <span class="vl">{{ d.value|cell }}</span></span></div>
           {% endfor %}
         </div>
         <div class="note"><span class="nt">รอบฉีดคิดรายคนจากช่วงห่างการฉีดที่ผ่านมา · เลยกำหนดเกิน 7 วัน = ขาดยาฉีด</span></div>
@@ -227,11 +227,10 @@
         <table class="t">
           <thead><tr><th>กลุ่ม</th><th>ราย</th><th>ร้อยละของ SMI-V</th></tr></thead>
           <tbody>
-            {% for d in s.smiv.dx if d.n or d.key != 'none' %}
-            {% set pc = d.n|pct(s.smiv.total) %}
+            {% for d in s.smiv.dx %}
             <tr><td class="l"><a href="{{ url_for('patients', flag=d.flag) }}" title="{{ d.hint }}">{{ d.label }}</a></td>
               <td><b>{{ d.n|cell }}</b></td>
-              <td>{% if pc %}<span class="pcb"><span class="track"><span class="fill" style="width:{{ pc }}"></span></span><span class="pv">{{ pc }}</span></span>{% else %}–{% endif %}</td></tr>
+              <td>{% if d.pct %}<span class="pcb"><span class="track"><span class="fill" style="width:{{ d.pct }}%"></span></span><span class="pv">{{ d.pct }}%</span></span>{% else %}–{% endif %}</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -252,16 +251,16 @@
           <div class="qt"><div class="l">นอน รพ. ตอนนี้</div><div class="v">{{ k.admit|cell }}<span class="u">ราย</span></div>
             <div class="p">ผู้ป่วยในทะเบียน</div></div>
           <div class="qt ok"><div class="l">D/C 30 วัน · มา รพ. แล้ว</div><div class="v">{{ s.ipd.dc_done|cell }}<span class="u">ราย</span></div>
-            <div class="p">จาก D/C {{ s.ipd.dc30|cell }} ราย</div></div>
+            <div class="p">{% if s.ipd.dc30 == '*' %}กลับมารับบริการหลังจำหน่าย{% else %}จาก D/C {{ s.ipd.dc30|cell }} ราย{% endif %}</div></div>
           <div class="qt {{ 'warn' if s.ipd.dc_pending }}"><div class="l">D/C 30 วัน · ยังไม่ติดตาม</div><div class="v">{{ s.ipd.dc_pending|cell }}<span class="u">ราย</span></div>
             <div class="p">ควรเยี่ยมบ้าน / โทรติดตาม</div></div>
         </div>
         <div class="mini-h" style="margin-top:14px">🚐 ส่งต่อไปที่ ({{ pw }})</div>
-        {% set rmax = [(s.refer_dests|map(attribute='value')|max) if s.refer_dests else 1, 1 if user else (min_cell or 1)]|max %}
+        {% set rmax = [(s.refer_dests|map(attribute='value')|map('size')|max) if s.refer_dests else 1, 1 if user else (min_cell or 1)]|max %}
         <div class="hbars">
           {% for d in s.refer_dests %}
           <div class="hb"><span class="nm">{{ d.name }}</span>
-            <span class="bar"><span class="track"><span class="fill" style="width:{{ ((min_cell if hidden(d.value) else d.value) * 100 / rmax)|round(1) }}%;background:linear-gradient(90deg,#2f6fe4,#93c5fd)"></span></span>
+            <span class="bar"><span class="track"><span class="fill" style="width:{{ (d.value|size * 100 / rmax)|round(1) }}%;background:linear-gradient(90deg,#2f6fe4,#93c5fd)"></span></span>
               <span class="vl">{{ d.value|cell }} ราย</span></span></div>
           {% endfor %}
         </div>
@@ -273,17 +272,17 @@
         <span><span class="t">Patient Profile</span> <span class="st">อายุ · เพศ</span></span></header>
       <div class="body fillcol">
         <div class="mini-h">👥 ช่วงอายุ</div>
-        {% set amax = (s.age|map(attribute='value')|max) or 1 %}
+        {% set amax = (s.age|map(attribute='value')|map('size')|max) or 1 %}
         <div class="bars">
           {% for a in s.age %}
-          <div class="b"><span class="n">{{ a.pct }}%</span><span class="p">{{ a.value }}</span>
-            <span class="fill" style="height:{{ (a.value * 100 / amax)|round(1) }}%;background:linear-gradient(180deg,#a78bfa,#7c3aed)"></span></div>
+          <div class="b"><span class="n">{% if a.pct is not none %}{{ a.pct }}%{% endif %}</span><span class="p">{{ a.value|cell }}</span>
+            <span class="fill" style="height:{{ (a.value|size * 100 / amax)|round(1) }}%;background:linear-gradient(180deg,#a78bfa,#7c3aed)"></span></div>
           {% endfor %}
         </div>
         <div class="bars-x">{% for a in s.age %}<span>{{ a.label }} ปี</span>{% endfor %}</div>
         <div class="mini-h" style="margin-top:18px">⚧ เพศ</div>
         <div class="donut-wrap">
-          {{ donut(s.sex, '{:,}'.format(k.total), 'ราย', 92, 7) }}
+          {{ donut(s.sex, k.total|cell, 'ราย', 92, 7) }}
           {{ legend(s.sex) }}
         </div>
       </div>
@@ -295,26 +294,26 @@
       <div class="body">
         {% set sc = s.screen %}
         <div class="qgrid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          <div class="qt"><div class="l">คัดกรอง 2Q</div><div class="v">{{ '{:,}'.format(sc.pts or 0) }}<span class="u">ราย</span></div>
-            <div class="p">{{ '{:,}'.format(sc.screens or 0) }} ครั้ง</div></div>
-          <div class="qt"><div class="l">2Q ผลบวก</div><div class="v">{{ sc.q2_pos or 0 }}<span class="u">ครั้ง</span></div>
+          <div class="qt"><div class="l">คัดกรอง 2Q</div><div class="v">{{ sc.pts|cell if sc.pts else 0 }}<span class="u">ราย</span></div>
+            <div class="p">{{ sc.screens|cell if sc.screens else 0 }} ครั้ง</div></div>
+          <div class="qt"><div class="l">2Q ผลบวก</div><div class="v">{{ sc.q2_pos|cell if sc.q2_pos else 0 }}<span class="u">ครั้ง</span></div>
             <div class="p">ต้องประเมิน 9Q ต่อ</div></div>
         </div>
         <div class="mini-h" style="margin-top:14px">😔 9Q ระดับซึมเศร้า</div>
         {% set q9 = [{'label': 'น้อย (7–12)', 'value': sc.q9_mild or 0, 'color': '#fbbf24'},
                      {'label': 'ปานกลาง (13–18)', 'value': sc.q9_mod or 0, 'color': '#fb923c'},
                      {'label': 'รุนแรง (≥ 19)', 'value': sc.q9_sev or 0, 'color': '#dc2626'}] %}
-        {% set q9max = [(q9|map(attribute='value')|max) or 1, 1 if user else (min_cell or 1)]|max %}
+        {% set q9max = [(q9|map(attribute='value')|map('size')|max) or 1, 1 if user else (min_cell or 1)]|max %}
         <div class="hbars">
-          {% for it in q9 %}<div class="hb"><span class="nm">{{ it.label }}</span><span class="bar"><span class="track"><span class="fill" style="width:{{ ((min_cell if hidden(it.value) else it.value) * 100 / q9max)|round(1) }}%;background:{{ it.color }}"></span></span><span class="vl">{{ it.value|cell }}</span></span></div>{% endfor %}
+          {% for it in q9 %}<div class="hb"><span class="nm">{{ it.label }}</span><span class="bar"><span class="track"><span class="fill" style="width:{{ (it.value|size * 100 / q9max)|round(1) }}%;background:{{ it.color }}"></span></span><span class="vl">{{ it.value|cell }}</span></span></div>{% endfor %}
         </div>
         <div class="mini-h" style="margin-top:6px">🆘 8Q เสี่ยงฆ่าตัวตาย</div>
         {% set q8 = [{'label': 'น้อย (1–8)', 'value': sc.q8_low or 0, 'color': '#fbbf24'},
                      {'label': 'ปานกลาง (9–16)', 'value': sc.q8_mid or 0, 'color': '#fb923c'},
                      {'label': 'สูง (≥ 17)', 'value': sc.q8_high or 0, 'color': '#dc2626'}] %}
-        {% set q8max = [(q8|map(attribute='value')|max) or 1, 1 if user else (min_cell or 1)]|max %}
+        {% set q8max = [(q8|map(attribute='value')|map('size')|max) or 1, 1 if user else (min_cell or 1)]|max %}
         <div class="hbars">
-          {% for it in q8 %}<div class="hb"><span class="nm">{{ it.label }}</span><span class="bar"><span class="track"><span class="fill" style="width:{{ ((min_cell if hidden(it.value) else it.value) * 100 / q8max)|round(1) }}%;background:{{ it.color }}"></span></span><span class="vl">{{ it.value|cell }}</span></span></div>{% endfor %}
+          {% for it in q8 %}<div class="hb"><span class="nm">{{ it.label }}</span><span class="bar"><span class="track"><span class="fill" style="width:{{ (it.value|size * 100 / q8max)|round(1) }}%;background:{{ it.color }}"></span></span><span class="vl">{{ it.value|cell }}</span></span></div>{% endfor %}
         </div>
       </div>
     </section>
@@ -333,21 +332,23 @@
         <tbody>
           {% for r in s.by_pcu if r.n %}
           <tr>
-            <td class="l"><a href="{{ url_for('patients', pcu=r.code) }}">{{ ('รพ.สต.' if r.code not in (own_hospcode, 'unk', 'out') else '') ~ r.name }}</a></td>
+            {% set rn = ('รพ.สต.' if r.code not in (own_hospcode, 'unk', 'out') else '') ~ r.name %}
+            <td class="l">{% if r.merged %}{{ rn }}{% else %}<a href="{{ url_for('patients', pcu=r.code) }}">{{ rn }}</a>{% endif %}</td>
             <td><b>{{ r.n|cell }}</b></td>
             {# สัดส่วนในแถบสีบอกยอดจริงได้ — ไม่ login และมีช่องที่ถูกซ่อน ไม่แสดงแถบ #}
-            <td>{% if user or not min_cell or (r.red, r.yellow, r.green)|select('lt', min_cell)|reject('eq', 0)|list|length == 0 %}<div class="stackbar sm">{% for c, col in [('red', '#dc2626'), ('yellow', '#f5b014'), ('green', '#16a34a')] %}{% if r[c] %}<span style="flex:{{ r[c] }};background:{{ col }}"></span>{% endif %}{% endfor %}</div>{% endif %}</td>
+            <td>{% if r.bar %}<div class="stackbar sm">{% for c, col in [('red', '#dc2626'), ('yellow', '#f5b014'), ('green', '#16a34a')] %}{% if r[c] %}<span style="flex:{{ r[c] }};background:{{ col }}"></span>{% endif %}{% endfor %}</div>{% endif %}</td>
             <td>{{ r.red|cell }}</td><td>{{ r.yellow|cell }}</td><td>{{ r.green|cell }}</td>
             <td>{{ r.psy|cell }}</td><td>{{ r.missed|cell }}</td><td>{{ r.lai|cell }}</td>
             <td>{% if r.lai_overdue %}<span class="pp bad">{{ r.lai_overdue|cell }}</span>{% else %}–{% endif %}</td>
           </tr>
           {% endfor %}
-          {% set t = s.by_pcu %}
-          <tr class="tot"><td class="l" style="color:#fff">รวม</td><td>{{ t|sum(attribute='n') }}</td><td></td>
-            <td>{{ t|sum(attribute='red') }}</td><td>{{ t|sum(attribute='yellow') }}</td><td>{{ t|sum(attribute='green') }}</td>
-            <td>{{ t|sum(attribute='psy') }}</td><td>{{ t|sum(attribute='missed') }}</td><td>{{ t|sum(attribute='lai') }}</td><td>{{ t|sum(attribute='lai_overdue') }}</td></tr>
+          {% set t = s.pcu_total %}
+          <tr class="tot"><td class="l" style="color:#fff">รวม</td><td>{{ t.n|cell }}</td><td></td>
+            <td>{{ t.red|cell }}</td><td>{{ t.yellow|cell }}</td><td>{{ t.green|cell }}</td>
+            <td>{{ t.psy|cell }}</td><td>{{ t.missed|cell }}</td><td>{{ t.lai|cell }}</td><td>{{ t.lai_overdue|cell }}</td></tr>
         </tbody>
       </table>
+      {% if min_cell and not user %}<div class="note"><span class="nt">ยอด 1–{{ min_cell - 1 }} แสดงเป็น “&lt;{{ min_cell }}” · “*” = ซ่อนเพิ่มเพื่อไม่ให้ลบย้อนหายอดน้อยได้ · บางหน่วยหรือบางกลุ่มที่มีน้อยรายแสดงรวมกัน</span></div>{% endif %}
     </div>
   </section>
 
@@ -371,23 +372,23 @@
             <text x="34" y="{{ y + 4 }}" font-size="11" fill="#a99cc6" text-anchor="end">{{ '{:,}'.format((top * (4 - g) / 4)|round|int) }}</text>
           {% endfor %}
           {% for t in years %}{% set cx = 40 + bw * loop.index0 %}
-            {% set h1 = 175 * (t.total or 0) / top %}{% set h2 = 175 * (t.new_pts or 0) / top %}
+            {% set h1 = 175 * (t.total|size) / top %}{% set h2 = 175 * (t.new_pts|size) / top %}
             <g opacity="{{ '.45' if t.partial else '1' }}">
-              <rect x="{{ cx + bw*0.14 }}" y="{{ 200 - h1 }}" width="{{ bw*0.34 }}" height="{{ h1 }}" rx="4" fill="#7c3aed"><title>ปีงบ {{ t.fy }} ผู้ป่วย {{ t.total }} ราย</title></rect>
-              <rect x="{{ cx + bw*0.52 }}" y="{{ 200 - h2 }}" width="{{ bw*0.34 }}" height="{{ h2 }}" rx="4" fill="#c4b5fd"><title>ปีงบ {{ t.fy }} รายใหม่ {{ t.new_pts }} ราย</title></rect>
+              <rect x="{{ cx + bw*0.14 }}" y="{{ 200 - h1 }}" width="{{ bw*0.34 }}" height="{{ h1 }}" rx="4" fill="#7c3aed"><title>ปีงบ {{ t.fy }} ผู้ป่วย {{ t.total|cell }} ราย</title></rect>
+              <rect x="{{ cx + bw*0.52 }}" y="{{ 200 - h2 }}" width="{{ bw*0.34 }}" height="{{ h2 }}" rx="4" fill="#c4b5fd"><title>ปีงบ {{ t.fy }} รายใหม่ {{ t.new_pts|cell }} ราย</title></rect>
             </g>
             <text x="{{ cx + bw*0.5 }}" y="217" font-size="12" fill="#8b7fa8" text-anchor="middle">{{ t.fy }}{{ '*' if t.partial }}</text>
             {% if loop.revindex == 2 %}
-              <text x="{{ cx + bw*0.31 }}" y="{{ 194 - h1 }}" font-size="12" font-weight="700" fill="#3b1d6e" text-anchor="middle">{{ '{:,}'.format(t.total) }}</text>
-              <text x="{{ cx + bw*0.69 }}" y="{{ 194 - h2 }}" font-size="11" font-weight="700" fill="#6d28d9" text-anchor="middle">{{ t.new_pts }}</text>
+              <text x="{{ cx + bw*0.31 }}" y="{{ 194 - h1 }}" font-size="12" font-weight="700" fill="#3b1d6e" text-anchor="middle">{{ t.total|cell }}</text>
+              <text x="{{ cx + bw*0.69 }}" y="{{ 194 - h2 }}" font-size="11" font-weight="700" fill="#6d28d9" text-anchor="middle">{{ t.new_pts|cell }}</text>
             {% endif %}
           {% endfor %}
           {% set full = years|rejectattr('partial')|list %}
           <polyline fill="none" stroke="#0f9e93" stroke-width="2.5" stroke-linejoin="round"
-            points="{% for t in full %}{{ 40 + bw*(loop.index0 + 0.5) }},{{ 200 - 175 * (t.lai_pts or 0) / top }} {% endfor %}"></polyline>
+            points="{% for t in full %}{{ 40 + bw*(loop.index0 + 0.5) }},{{ 200 - 175 * (t.lai_pts|size) / top }} {% endfor %}"></polyline>
           {% for t in full %}
-            <circle cx="{{ 40 + bw*(loop.index0 + 0.5) }}" cy="{{ 200 - 175 * (t.lai_pts or 0) / top }}" r="3.4" fill="#fff" stroke="#0f9e93" stroke-width="2"><title>ปีงบ {{ t.fy }} ผู้ป่วยยาฉีด {{ t.lai_pts }} ราย</title></circle>
-            {% if loop.last %}<text x="{{ 40 + bw*(loop.index0 + 0.5) }}" y="{{ 190 - 175 * (t.lai_pts or 0) / top }}" font-size="11" font-weight="700" fill="#0f766e" text-anchor="middle">{{ t.lai_pts }}</text>{% endif %}
+            <circle cx="{{ 40 + bw*(loop.index0 + 0.5) }}" cy="{{ 200 - 175 * (t.lai_pts|size) / top }}" r="3.4" fill="#fff" stroke="#0f9e93" stroke-width="2"><title>ปีงบ {{ t.fy }} ผู้ป่วยยาฉีด {{ t.lai_pts|cell }} ราย</title></circle>
+            {% if loop.last %}<text x="{{ 40 + bw*(loop.index0 + 0.5) }}" y="{{ 190 - 175 * (t.lai_pts|size) / top }}" font-size="11" font-weight="700" fill="#0f766e" text-anchor="middle">{{ t.lai_pts|cell }}</text>{% endif %}
           {% endfor %}
           <text x="335" y="242" font-size="11" fill="#a99cc6" text-anchor="middle">ปีงบประมาณ · * ปีงบปัจจุบัน ยังไม่ครบปี · ชี้ที่แท่งเพื่อดูตัวเลข</text>
         </svg>

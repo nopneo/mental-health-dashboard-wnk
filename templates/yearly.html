@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}ย้อนหลังรายปี{% endblock %}
-{% macro chart(key, title, note='', pct=False, sens=False) %}
+{% macro chart(key, title, note='', pct=False) %}
 {% set vals = rows|map(attribute=key)|map('default', 0)|list %}
-{% set vmax = [(vals|max) or 1, (min_cell or 1) if sens and not user else 1]|max %}
+{% set vmax = [(vals|max) or 1, (min_cell or 1) if not pct and not user else 1]|max %}
 {% set n = rows|length %}
 {% set bw = 340 / n %}
 <figure class="card mini">
@@ -11,16 +11,16 @@
     <line x1="10" y1="120" x2="350" y2="120" class="axis"/>
     {% for r in rows %}
       {% set v = r[key] or 0 %}
-      {% set hide = sens and hidden(v) %}
+      {% set hide = not pct and hidden(v) %}
       {% set h = ((min_cell if hide else v) / vmax * 96) if v else 0 %}
-      {% set shown = (v|cell) if hide else v %}
+      {% set shown = (v|cell) if hide else ('–' if pct and r[key] is none else v) %}
       {% set x = 10 + loop.index0 * bw + bw * 0.18 %}
       <g class="b{{ ' partial' if r.partial }}">
         <rect class="hit" x="{{ 10 + loop.index0 * bw }}" y="10" width="{{ bw }}" height="125"/>
         {% if h %}<path d="M{{ x }},120 V{{ 120 - h + 3 }} q0,-3 3,-3 h{{ bw * 0.64 - 6 }} q3,0 3,3 V120 Z"/>{% endif %}
-        <title>ปีงบ {{ r.fy }}{{ ' (ถึงปัจจุบัน)' if r.partial }}: {{ shown }}{{ '%' if pct }}</title>
+        <title>ปีงบ {{ r.fy }}{{ ' (ถึงปัจจุบัน)' if r.partial }}: {{ shown }}{{ '%' if pct and shown != '–' }}</title>
         {% if loop.revindex <= 2 or v == vmax %}
-          <text x="{{ x + bw * 0.32 }}" y="{{ 120 - h - 6 }}" class="val">{{ shown }}{{ '%' if pct }}</text>
+          <text x="{{ x + bw * 0.32 }}" y="{{ 120 - h - 6 }}" class="val">{{ shown }}{{ '%' if pct and shown != '–' }}</text>
         {% endif %}
         <text x="{{ x + bw * 0.32 }}" y="136" class="tick">{{ r.fy % 100 }}</text>
       </g>
@@ -42,12 +42,12 @@
   {{ chart('psy', 'โรคจิต F20–F29', 'ราย') }}
   {{ chart('dep', 'ซึมเศร้า F32–F39', 'ราย') }}
   {{ chart('sub', 'สุรา / สารเสพติด F10–F19', 'ราย') }}
-  {{ chart('lai_pts', 'ผู้ป่วยยาฉีด LAI', 'ราย', sens=True) }}
-  {{ chart('admits', 'Admit ด้วยโรคจิตเวช', 'ครั้ง (dx หลัก F)', sens=True) }}
-  {{ chart('refer_psy', 'ส่งต่อ รพ.จิตเวช', 'ครั้ง', sens=True) }}
-  {{ chart('selfharm', 'ทำร้ายตนเอง X60–X84', 'ราย', sens=True) }}
+  {{ chart('lai_pts', 'ผู้ป่วยยาฉีด LAI', 'ราย') }}
+  {{ chart('admits', 'Admit ด้วยโรคจิตเวช', 'ครั้ง (dx หลัก F)') }}
+  {{ chart('refer_psy', 'ส่งต่อ รพ.จิตเวช', 'ครั้ง') }}
+  {{ chart('selfharm', 'ทำร้ายตนเอง X60–X84', 'ราย') }}
   {{ chart('missed_pct', 'อัตราขาดนัดคลินิกจิตเวช', 'ร้อยละของนัด', True) }}
-  {{ chart('q8_high', '8Q เสี่ยงสูง', 'ครั้ง', sens=True) }}
+  {{ chart('q8_high', '8Q เสี่ยงสูง', 'ครั้ง') }}
   {{ chart('screens', 'คัดกรอง 2Q/9Q ใน HOSxP', 'ครั้ง · ลดลงมากตั้งแต่ปีงบ 67') }}
 </div>
 
@@ -67,7 +67,7 @@
         <td>{{ r[k]|cell if r[k] else 0 }}</td>
         {% endfor %}
         <td>{{ r.missed_pct if r.missed_pct is not none else '–' }}</td>
-        <td>{{ '{:,}'.format(r.screens or 0) }}</td><td>{{ r.q9_pos|cell if r.q9_pos else 0 }}</td><td>{{ r.q8_high|cell if r.q8_high else 0 }}</td>
+        <td>{{ r.screens|cell if r.screens else 0 }}</td><td>{{ r.q9_pos|cell if r.q9_pos else 0 }}</td><td>{{ r.q8_high|cell if r.q8_high else 0 }}</td>
       </tr>
       {% endfor %}
     </tbody>

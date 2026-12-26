@@ -863,26 +863,27 @@ def public_summary(pts, w=None):
                 "dc30": k["dc30"], "dc_pending": k["dc_pending"], "dc_done": k["dc30"] - k["dc_pending"]}
     s["missed_pct"] = _pct(k["missed"], sum(1 for p in main if p["last_app"] or p["next_app"]))
 
+    # ข้อความเป็นแม่แบบ — disclosure.mask() ใส่ตัวเลขหลังซ่อนยอดน้อยแล้ว
     al = []
     if k["lai_overdue"]:
-        al.append(("high", f"ยาฉีดเลยกำหนดเกิน 7 วัน {k['lai_overdue']} ราย", "ผู้ป่วยยาฉีด", "ติดตามด่วน",
+        al.append(("high", "ยาฉีดเลยกำหนดเกิน 7 วัน {} ราย", "ผู้ป่วยยาฉีด", "ติดตามด่วน",
                    "โทรตาม / ประสาน รพ.สต. ให้มาฉีด", "lai_overdue"))
     if k["dc_pending"]:
-        al.append(("high", f"D/C ใน 30 วัน ยังไม่มา รพ. {k['dc_pending']} ราย", "หลังจำหน่าย", "ติดตามด่วน",
+        al.append(("high", "D/C ใน 30 วัน ยังไม่มา รพ. {} ราย", "หลังจำหน่าย", "ติดตามด่วน",
                    "เยี่ยมบ้าน / โทรติดตามหลังจำหน่าย", "dc"))
     if k["q8"]:
-        al.append(("high", f"8Q เสี่ยงฆ่าตัวตายสูง {k['q8']} ราย", "คัดกรอง", "เฝ้าระวัง",
+        al.append(("high", "8Q เสี่ยงฆ่าตัวตายสูง {} ราย", "คัดกรอง", "เฝ้าระวัง",
                    "ประเมินซ้ำ / ส่งพบแพทย์", "q8"))
     if k["missed_30"]:
-        al.append(("mid", f"ขาดนัดเกิน 30 วัน {k['missed_30']} ราย", "คลินิกจิตเวช", "ติดตาม",
+        al.append(("mid", "ขาดนัดเกิน 30 วัน {} ราย", "คลินิกจิตเวช", "ติดตาม",
                    "ส่งรายชื่อให้ รพ.สต. ติดตาม", "missed"))
     if k["lai_due"]:
-        al.append(("mid", f"ยาฉีดครบกำหนดใน 7 วัน {k['lai_due']} ราย", "ผู้ป่วยยาฉีด", "เตรียมนัด",
+        al.append(("mid", "ยาฉีดครบกำหนดใน 7 วัน {} ราย", "ผู้ป่วยยาฉีด", "เตรียมนัด",
                    "แจ้งเตือนผู้ป่วย / ญาติ", "lai_due"))
     if s["incomplete"]:
-        al.append(("info", f"ยังประเมินไม่ครบ 3 ข้อ {s['incomplete']:,} ราย", "บันทึก", "ข้อสังเกต",
+        al.append(("info", "ยังประเมินไม่ครบ 3 ข้อ {} ราย", "บันทึก", "ข้อสังเกต",
                    "ประเมินเรื่องญาติดูแลระหว่างเยี่ยมบ้าน", "incomplete"))
-    s["alerts"] = [dict(zip(("level", "issue", "where", "status", "action", "flag"), a)) for a in al]
+    s["alerts"] = [dict(zip(("level", "fmt", "where", "status", "action", "flag"), a)) for a in al]
     s["screen"] = screening_12m(w)
     s["today"] = today
     s["win"] = w

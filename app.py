@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from flask import (Flask, abort, flash, g, redirect, render_template, request, send_file, session, url_for)
 
 import db
+import disclosure
 import hosxp_auth
 import login_notify
 import queries
@@ -75,7 +76,7 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=os.getenv("MH_COOKIE_SECURE", "0") == "1",
                   PERMANENT_SESSION_LIFETIME=8 * 3600)
 
-VERSION = "0.4.4"
+VERSION = "0.4.5"
 
 #: หน้าสาธารณะ: ยอดแยก รพ.สต. ที่น้อยกว่านี้แสดงเป็น "<N" (ตำบลเล็ก ยอด 1–2 รายอาจเดาตัวคนได้) · 0 = ปิด
 MIN_CELL = int(os.getenv("MH_PUBLIC_MIN_CELL", "5"))
@@ -221,6 +222,8 @@ def _cell(n):
     """ยอดย่อยบนหน้าสาธารณะ: 1..MIN_CELL-1 → "<MIN_CELL" ถ้ายังไม่ login · 0 → "–" """
     if not n:
         return "–"
+    if isinstance(n, str):          # disclosure.mask() ซ่อนไว้แล้ว ("<5" / "*")
+        return n
     if MIN_CELL and n < MIN_CELL and not g.get("user"):
         return f"<{MIN_CELL}"
     return "{:,}".format(n) if isinstance(n, int) else n
@@ -231,14 +234,17 @@ def hidden(n):
     return bool(MIN_CELL and isinstance(n, int) and 0 < n < MIN_CELL and not g.get("user"))
 
 
-@app.template_filter("pct")
-def _pct(n, total):
-    """ร้อยละของ n ต่อ total · ยอดที่ถูกซ่อน (<MIN_CELL) ไม่แสดงร้อยละ เพราะย้อนคำนวณตัวเลขได้"""
-    if not n or not total:
-        return ""
-    if MIN_CELL and n < MIN_CELL and not g.get("user"):
-        return ""
-    return f"{n * 100 / total:.1f}%"
+@app.template_filter("size")
+def _size(n):
+    """ความยาวแท่ง: ยอดที่ซ่อนเป็น "<m" วาดเท่า m · "*" ไม่วาด — ความยาวจึงไม่บอกตัวเลขจริง"""
+    if isinstance(n, str):
+        return MIN_CELL if n.startswith("<") else 0
+    return MIN_CELL if hidden(n or 0) else (n or 0)
+
+
+def _min_cell():
+    """เกณฑ์ซ่อนยอดน้อยของผู้ชมคนนี้ (login แล้ว = 0 เห็นตัวเลขเต็ม)"""
+    return 0 if g.get("user") else MIN_CELL
 
 
 @app.context_processor
@@ -354,7 +360,8 @@ def dashboard():
     fy = fy if fy in choices else None          # รับเฉพาะปีงบที่มีปุ่ม — กันคนเรียกปีแปลก ๆ ให้ดึงฐานหนัก
     reg = queries.registry(fy=fy)
     years = queries.yearly()
-    return render_template("public.html", s=queries.public_summary(reg["pts"], reg["win"]), reg=reg,
+    return render_template("public.html", reg=reg,
+                           s=disclosure.mask(queries.public_summary(reg["pts"], reg["win"]), _min_cell()),
                            years=years[-10:], fy=fy, fy_choices=choices, win=reg["win"])
 
 
@@ -425,7 +432,7 @@ def patient(hn):
 @app.route("/yearly")
 def yearly():
     _load_user()
-    return render_template("yearly.html", rows=queries.yearly())
+    return render_template("yearly.html", rows=disclosure.mask_years(queries.yearly(), _min_cell()))
 
 
 @app.route("/refresh", methods=["POST"])

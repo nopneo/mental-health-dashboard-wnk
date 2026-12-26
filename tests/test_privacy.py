@@ -79,7 +79,7 @@ def test_cell_filter():
 def test_public_template_suppresses_sensitive_kpis():
     src = open(os.path.join(HERE, "templates", "public.html"), encoding="utf-8").read()
     for expr in ("k.selfharm|cell", "k.admit|cell", "k.refer_month|cell", "k.q8|cell", "s.ipd.episodes|cell",
-                 "s.ipd.dc_pending|cell", "d.value|cell", "it.value|cell"):
+                 "s.ipd.dc_pending|cell", "d.value|cell", "it.value|cell", "g.n|cell", "k.missed_30|cell"):
         assert expr in src, expr
     assert "{{ k.admit }}" not in src and "{{ k.selfharm }}" not in src
 
